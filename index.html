@@ -1,9 +1,40 @@
-<!DOCTYPE html>
-<html>
-    <head>
-        <script src="/pixi/pixi.js"></script>
-    </head>
-    <body>
-        <script type="module" src="/src/main2.js"></script>
-    </body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PixiJS Click-to-Command Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="top">
+      <div id="display-window">
+        <div id="pixi-container">
+        </div>
+      </div>
+      <aside id="command-window">
+        <h3>Command Window</h3>
+        <div id="command-content">
+          <p class="hint">Click the display to get context-sensitive actions.</p>
+        </div>
+        <div id="command-bottom">
+          <button id="done-btn">Done (send to server)</button>
+          <button id="clear-btn">Clear saved</button>
+        </div>
+        <div id="saved-list">
+          <h4>Saved Commands</h4>
+          <ul id="commands-list"></ul>
+        </div>
+      </aside>
+    </div>
+
+    <footer id="message-window" aria-live="polite">
+      <div id="messages"></div>
+    </footer>
+  </div>
+
+  <script src="pixi/pixi.js"></script>
+  <script type="module" src="src/main.js" defer></script>
+</body>
 </html>

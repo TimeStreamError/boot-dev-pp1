@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+       <title>Basic Wars</title>
+       <meta name="viewport" content="width=device-width,initial-scale=1" />
+       <link rel="stylesheet" href="styles.css" />
+    </head>
+    <body>
+        <div id="app">
+            <main id="top-area">
+                <section id="display-wrapper" class="pane">
+                    <header class="pane-header">Map</header>
+                    <!--Pixi should render into this canvas-->
+                    <canvas id="display-canvas" width="1200" height="720"></canvas>
+                </section>
+
+                <aside id="command-window" class="pane">
+                    <header class="pane-header">Commands</header>
+                    <div id="context-info">Click map to begin</div>
+
+                    <div id="action-buttons" class="controls"></div>
+
+                    <div id="command-history">
+                        <h4>recorded commands</h4>
+                        <ol id="histort-list"></ol>
+                    </div>
+
+                    <div id="command-controls" class="controls">
+                        <button id="done-btn">Done - Submit to server</button>
+                        <button id="clear-btn">Clear saved session</button>
+                        <label for="server-url">Server URL:</label>
+                        <input id="server-url" type="text" placeholder="https://teleology.com/api/submit" />
+                    </div>
+                </aside>
+            </main>
+
+            <footer id="message-window">
+                <div id="messages"></div>
+            </footer>
+        </div>
+<!--
+         <script src="/pixi/pixi.js"></script>
+        <script type="module" src="/src/main.js"></script>-->
+    </body>
+</html>
