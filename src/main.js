@@ -1,6 +1,23 @@
 console.log(PIXI.VERSION);
 
 const messages = document.getElementById("messages");
+const actionArea = document.getElementById("action-area")
+const mapHeight = 20
+const mapWidth = 60
+const terrain = new Uint8Array(mapWidth * mapHeight);
+
+// for now randomize hex among some sprites on the sheet
+const terrainArray = [
+    "grass_11.png",
+    "grass_13.png",
+    "grass_14.png",
+    "grass_15.png",
+    "dirt_14.png",
+    "dirt_17.png",
+    "sand_18.png"
+]
+
+createMap();
 
 // create PIXI application and load the texture atlas into the asset cache
 const app = new PIXI.Application();
@@ -9,6 +26,12 @@ await app.init({
     background: "#2147c3",
 });
 await PIXI.Assets.load("resources/hexes.json");
+const hexLayer = new PIXI.Container();
+const uiLayer = new PIXI.Container();
+const world = new PIXI.Container();
+app.stage.addChild(world);
+world.addChild(hexLayer);
+world.addChild(uiLayer);
 
 // hexes use sqrt(3) everywhere
 const sqrt3 = Math.sqrt(3);
@@ -24,10 +47,10 @@ let hexesAcross = Math.round(1.5 * width/(2 * radius)) + 1;
 let hexesDown = Math.round(height/(sqrt3 * radius)) + 1;
 
 logMessage(`View Size: ${width}x${height}`);
-logMessage(`Hexes: ${hexesAcross}x${hexesDown}`);
+logMessage(`Hexes in view: ${hexesAcross}x${hexesDown}`);
 
-for (let i=0; i < hexesAcross;i++) {
-    for (let j = 0;j<hexesDown;j++) {
+for (let i=0; i < mapWidth;i++) {
+    for (let j = 0;j<mapHeight;j++) {
         placeHex(i,j);
     }
 }
@@ -35,18 +58,9 @@ for (let i=0; i < hexesAcross;i++) {
 function placeHex(col, row) {
 
     // The hex ID system I use has flat top hexes. Each column is an X value
-    // and rows (y-values) alternate. So column 0 is (from the top) [0,0], [0,2], etc
+    // and rows (y-values) alternate starting point, so 1,0 is to the right and
+    // half a hex below 0,0
 
-    // for now randomize hex among some sprites on the sheet
-    var terrainArray = [
-        "grass_11.png",
-        "grass_13.png",
-        "grass_14.png",
-        "grass_15.png",
-        "dirt_14.png",
-        "dirt_17.png",
-        "sand_18.png"
-    ]
 
     const tx = PIXI.Assets.cache.get("resources/hexes.json").textures;
     let mapStartPositionX = 0;
@@ -58,8 +72,9 @@ function placeHex(col, row) {
         HexY += sqrt3 * 0.5 * radius;
     }
     
-    var terrain = terrainArray[Math.floor(Math.random() * terrainArray.length)];
-    var hex = new PIXI.Sprite(tx[terrain]);
+    var hexTerrain = terrainArray[terrain[xyToIndex(col, row)]];
+    //console.log(`${col},${row}: ${terrain[xyToIndex(col, row)]}=${terrainArray[terrain[xyToIndex(col, row)]]}`)
+    var hex = new PIXI.Sprite(tx[hexTerrain]);
    
     // both the hex and the border need these calculations
     hex.x = HexX;
@@ -80,8 +95,8 @@ function placeHex(col, row) {
     .stroke({ width: 2, color: 0x000000 });
 
     // the hex has the graphics texture, the graphics is the border
-    app.stage.addChild(hex);
-    app.stage.addChild(graphics);
+    hexLayer.addChild(hex);
+    hexLayer.addChild(graphics);
 }
 function logMessage(text) {
     const t = new Date().toLocaleTimeString();
@@ -91,11 +106,98 @@ function logMessage(text) {
     messages.parentElement.scrollTop = messages.parentElement.scrollHeight;
 }
 function onStagePointerDown(event) {
+    if (event.button != 0) {
+        return;
+    }
     const pos = event.data.global;
     const x = Math.round(pos.x);
     const y = Math.round(pos.y);
-    logMessage(`Clicked at ${x}, ${y}`);
+    let hexClicked = pixelToHex(x, y, radius)
+    logMessage(`Clicked at (${x}, ${y}) Hex ${hexClicked.col}, ${hexClicked.row}`);
+    drawSelectedHex(hexClicked.col, hexClicked.row);
 }
 
+function pixelToHex(x, y, radius) {
+    // Red Blog games algorithm
+    
+    // Pixel -> fractional axial
+    const q = (2.0 / 3.0 * x) / radius;
+    const r = (-1.0 / 3.0 * x + sqrt3/3.0 * y) / radius;
+
+    // Axial -> cube
+    let cx = q;
+    let cz = r;
+    let cy = -cx-cz;
+
+    // Round cube coordinates
+    let rx = Math.round(cx);
+    let ry = Math.round(cy);
+    let rz = Math.round(cz);
+
+    const dx = Math.abs(rx - cx);
+    const dy = Math.abs(ry - cy);
+    const dz = Math.abs(rz - cz);
+
+    if (dx > dy && dx > dz) {
+        rx = -ry - rz;
+    } else  if (dy > dz) {
+        ry = -rx - rz;
+    } else {
+        rz = -rx - ry;
+    }
+
+    // cube to even-q offset (flat top, even columns downshifted)
+    const col = rx;
+    let row = rz + ((rx + (rx & 1)) >> 1);
+
+    // adjust because my odd rows are shifted down one
+    if (col % 2 == 1) {
+        row--;
+    }
+
+    return {col: col, row: row};
+
+}
+function drawSelectedHex(col, row) {
+
+    uiLayer.removeChildren();
+
+    let mapStartPositionX = 0;
+    let mapStartPositionY = 0;
+
+    let HexX = col * 1.5 * radius + mapStartPositionX;
+    let HexY = row * sqrt3 * radius + mapStartPositionY;
+    if (col % 2 === 1) {
+        HexY += sqrt3 * 0.5 * radius;
+    }
+
+    const graphics = new PIXI.Graphics();
+    graphics
+    .regularPoly(
+        HexX, HexY,    // center position
+        radius,          // radius
+        6,           // sides
+        Math.PI / 6  // rotation (30 degrees), I like flat up hexes
+    )
+    .fill({color: 0xff0000, alpha: 0.25 });
+    uiLayer.addChild(graphics);
+    populateActionArea(col, row);
+}
+function createMap() {
+    for (let i = 0; i< mapWidth; i++) {
+        for (let j=0;j<mapHeight;j++) {
+            terrain[xyToIndex(i,j)] = Math.floor(Math.random() * terrainArray.length);
+        }
+    }
+}
+function xyToIndex(x, y) {
+    return y * mapWidth + x;
+}
+function populateActionArea(col, row) {
+    actionArea.innerHTML = "";
+    const terrainDiv = document.createElement("div");
+    terrainDiv.innerText = "Terrain: " + terrainArray[terrain[xyToIndex(col, row)]];
+    actionArea.appendChild(terrainDiv);
+}
 app.stage.interactive=true;
 app.stage.on('pointerdown', onStagePointerDown);
