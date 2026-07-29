@@ -1,0 +1,3 @@
+This is the starting point for a web based asynchronous wargame. Currently It creates a random map and three areas on a web page: The hex map, the message log, and a detail/commands area. Clicking on a hex will select it with a red, translucent mask and give the texture details.
+
+I had a little extra time, so I added a structure to hold units, and placed a unit on the map at 5,5. Next up is command input, starting with move via A* and an overlay to show where movement is possible.
