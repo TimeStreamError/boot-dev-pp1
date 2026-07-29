@@ -1,20 +1,22 @@
 console.log(PIXI.VERSION);
+class Unit {
+    constructor(name, texture, col, row) {
+        this.name = name;
+        this.texture = texture;
+        this.col = col;
+        this.row = row;
+    }
+}
 
-const messages = document.getElementById("messages");
-const actionArea = document.getElementById("action-area")
 const mapHeight = 20
 const mapWidth = 60
 const terrain = new Uint8Array(mapWidth * mapHeight);
 
 // for now randomize hex among some sprites on the sheet
 const terrainArray = [
-    "grass_11.png",
-    "grass_13.png",
-    "grass_14.png",
-    "grass_15.png",
-    "dirt_14.png",
-    "dirt_17.png",
-    "sand_18.png"
+    "grass_05.png",
+    "dirt_06.png",
+    "sand_07.png",
 ]
 
 createMap();
@@ -27,11 +29,19 @@ await app.init({
 });
 await PIXI.Assets.load("resources/hexes.json");
 const hexLayer = new PIXI.Container();
+const unitLayer = new PIXI.Container();
 const uiLayer = new PIXI.Container();
 const world = new PIXI.Container();
 app.stage.addChild(world);
 world.addChild(hexLayer);
+world.addChild(unitLayer);
 world.addChild(uiLayer);
+const units = new Map();
+let tank = new Unit("tank", "tanks_tankGrey2.png", 5, 5);
+units.set(xyToIndex(5,5), tank);
+console.log(units);
+const messages = document.getElementById("messages");
+const actionArea = document.getElementById("action-area");
 
 // hexes use sqrt(3) everywhere
 const sqrt3 = Math.sqrt(3);
@@ -55,6 +65,8 @@ for (let i=0; i < mapWidth;i++) {
     }
 }
 
+placeUnits();
+
 function placeHex(col, row) {
 
     // The hex ID system I use has flat top hexes. Each column is an X value
@@ -73,9 +85,10 @@ function placeHex(col, row) {
     }
     
     var hexTerrain = terrainArray[terrain[xyToIndex(col, row)]];
+    
     //console.log(`${col},${row}: ${terrain[xyToIndex(col, row)]}=${terrainArray[terrain[xyToIndex(col, row)]]}`)
     var hex = new PIXI.Sprite(tx[hexTerrain]);
-   
+  
     // both the hex and the border need these calculations
     hex.x = HexX;
     hex.y = HexY;
@@ -97,6 +110,35 @@ function placeHex(col, row) {
     // the hex has the graphics texture, the graphics is the border
     hexLayer.addChild(hex);
     hexLayer.addChild(graphics);
+}
+function placeUnits() {
+    for (let [key,item] of units) {
+        placeUnit(item);
+    }
+}
+function placeUnit(item) {
+    const row = item.row;
+    const col = item.col;
+    logMessage(`Placing unit at ${col},${row}`);
+    const tx = PIXI.Assets.cache.get("resources/hexes.json").textures;
+    let mapStartPositionX = 0;
+    let mapStartPositionY = 0;
+
+    let HexX = col * 1.5 * radius + mapStartPositionX;
+    let HexY = row * sqrt3 * radius + mapStartPositionY;
+    if (col % 2 === 1) {
+        HexY += sqrt3 * 0.5 * radius;
+    }
+    
+    var unit = new PIXI.Sprite(tx[item.texture]);
+   
+    // both the hex and the border need these calculations
+    unit.x = HexX;
+    unit.y = HexY;
+    unit.width = 1.5* radius;
+    unit.height = 1.5 * radius;
+    unit.anchor = 0.5;
+    unitLayer.addChild(unit);
 }
 function logMessage(text) {
     const t = new Date().toLocaleTimeString();
@@ -197,7 +239,13 @@ function populateActionArea(col, row) {
     actionArea.innerHTML = "";
     const terrainDiv = document.createElement("div");
     terrainDiv.innerText = "Terrain: " + terrainArray[terrain[xyToIndex(col, row)]];
+    let unitDiv = document.createElement("div");
+    let stack = units.get(xyToIndex(col, row));
+    if (stack) {
+        unitDiv.innerText = "Unit: " + stack.name;
+    }
     actionArea.appendChild(terrainDiv);
+    actionArea.appendChild(unitDiv);
 }
 app.stage.interactive=true;
 app.stage.on('pointerdown', onStagePointerDown);
