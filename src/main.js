@@ -1,33 +1,22 @@
-console.log(PIXI.VERSION);
-class Unit {
-    constructor(name, texture, col, row) {
-        this.name = name;
-        this.texture = texture;
-        this.col = col;
-        this.row = row;
-    }
-}
+import * as PIXI from "../pixi/pixi.mjs";
+import { HexMap } from "./hexmap.js";
+import { MapInfo } from "./mapinfo.js";
+import { Units, Unit } from "./units.js";
 
-const mapHeight = 20
-const mapWidth = 60
-const terrain = new Uint8Array(mapWidth * mapHeight);
+const sqrt3 = Math.sqrt(3);
 
-// for now randomize hex among some sprites on the sheet
-const terrainArray = [
-    "grass_05.png",
-    "dirt_06.png",
-    "sand_07.png",
-]
-
-createMap();
-
-// create PIXI application and load the texture atlas into the asset cache
+// Initialize pixi application to use and load the sprite sheet
 const app = new PIXI.Application();
+console.log(PIXI.VERSION);
 await app.init({
     resizeTo: document.getElementById("pixi-container"),
     background: "#2147c3",
 });
 await PIXI.Assets.load("resources/hexes.json");
+// load the texture cache
+const tx = PIXI.Assets.cache.get("resources/hexes.json").textures;
+
+// create PIXI application and set up the layers we need as containers
 const hexLayer = new PIXI.Container();
 const unitLayer = new PIXI.Container();
 const uiLayer = new PIXI.Container();
@@ -36,110 +25,43 @@ app.stage.addChild(world);
 world.addChild(hexLayer);
 world.addChild(unitLayer);
 world.addChild(uiLayer);
-const units = new Map();
-let tank = new Unit("tank", "tanks_tankGrey2.png", 5, 5);
-units.set(xyToIndex(5,5), tank);
-console.log(units);
-const messages = document.getElementById("messages");
+// set up the areas of the webpage
+const messageArea = document.getElementById("messages");
 const actionArea = document.getElementById("action-area");
-
-// hexes use sqrt(3) everywhere
-const sqrt3 = Math.sqrt(3);
-//eventually this will turn into some sort of zoom function, but for now radius 20 hexes
-const radius = 20;
-
+const pixiArea = document.getElementById("pixi-container");
 // put the PIXI app into the page
-document.getElementById("pixi-container").appendChild(app.canvas);
+pixiArea.appendChild(app.canvas);
 
+// I'll delete this later, just a sanity check for now
 let width = app.renderer.width;
 let height = app.renderer.height;
-let hexesAcross = Math.round(1.5 * width/(2 * radius)) + 1;
-let hexesDown = Math.round(height/(sqrt3 * radius)) + 1;
-
 logMessage(`View Size: ${width}x${height}`);
-logMessage(`Hexes in view: ${hexesAcross}x${hexesDown}`);
 
-for (let i=0; i < mapWidth;i++) {
-    for (let j = 0;j<mapHeight;j++) {
-        placeHex(i,j);
-    }
-}
+// These are the sprites on the sheet that can appear on the map
+// I may move all the routines that do this into MapInfo, since only it uses it and passes it out
+const terrainArray = [
+    "grass_05.png",
+    "dirt_06.png",
+    "sand_07.png",
+]
+// make a new map with 20 rows and 60 columns
+const mapInfo = new MapInfo(20, 60, terrainArray);
 
-placeUnits();
+// We have everything we need to create the hexMap structure now
+let hexMap = new HexMap(hexLayer, tx, mapInfo)
+//eventually this will turn into some sort of zoom function, but for now radius 20 hexes
+let hexMapParams = {radius: 20}
 
-function placeHex(col, row) {
+mapInfo.createMap();
 
-    // The hex ID system I use has flat top hexes. Each column is an X value
-    // and rows (y-values) alternate starting point, so 1,0 is to the right and
-    // half a hex below 0,0
+hexMap.drawMap(hexMapParams)
 
+let units = new Units(tx)
 
-    const tx = PIXI.Assets.cache.get("resources/hexes.json").textures;
-    let mapStartPositionX = 0;
-    let mapStartPositionY = 0;
+let tank = new Unit("tank", "tanks_tankGrey2.png", 5, 5, mapInfo.rowColToIndex(5, 5));
+units.add(tank);
+units.placeUnits(hexMapParams, unitLayer);
 
-    let HexX = col * 1.5 * radius + mapStartPositionX;
-    let HexY = row * sqrt3 * radius + mapStartPositionY;
-    if (col % 2 === 1) {
-        HexY += sqrt3 * 0.5 * radius;
-    }
-    
-    var hexTerrain = terrainArray[terrain[xyToIndex(col, row)]];
-    
-    //console.log(`${col},${row}: ${terrain[xyToIndex(col, row)]}=${terrainArray[terrain[xyToIndex(col, row)]]}`)
-    var hex = new PIXI.Sprite(tx[hexTerrain]);
-  
-    // both the hex and the border need these calculations
-    hex.x = HexX;
-    hex.y = HexY;
-    hex.width = sqrt3 * radius;
-    hex.height = 2 * radius;
-    hex.anchor = 0.5;
-    hex.rotation = Math.PI/2;
-
-    const graphics = new PIXI.Graphics();
-    graphics
-    .regularPoly(
-        HexX, HexY,    // center position
-        radius,          // radius
-        6,           // sides
-        Math.PI / 6  // rotation (30 degrees), I like flat up hexes
-    )
-    .stroke({ width: 2, color: 0x000000 });
-
-    // the hex has the graphics texture, the graphics is the border
-    hexLayer.addChild(hex);
-    hexLayer.addChild(graphics);
-}
-function placeUnits() {
-    for (let [key,item] of units) {
-        placeUnit(item);
-    }
-}
-function placeUnit(item) {
-    const row = item.row;
-    const col = item.col;
-    logMessage(`Placing unit at ${col},${row}`);
-    const tx = PIXI.Assets.cache.get("resources/hexes.json").textures;
-    let mapStartPositionX = 0;
-    let mapStartPositionY = 0;
-
-    let HexX = col * 1.5 * radius + mapStartPositionX;
-    let HexY = row * sqrt3 * radius + mapStartPositionY;
-    if (col % 2 === 1) {
-        HexY += sqrt3 * 0.5 * radius;
-    }
-    
-    var unit = new PIXI.Sprite(tx[item.texture]);
-   
-    // both the hex and the border need these calculations
-    unit.x = HexX;
-    unit.y = HexY;
-    unit.width = 1.5* radius;
-    unit.height = 1.5 * radius;
-    unit.anchor = 0.5;
-    unitLayer.addChild(unit);
-}
 function logMessage(text) {
     const t = new Date().toLocaleTimeString();
     const p = document.createElement("div");
@@ -154,9 +76,10 @@ function onStagePointerDown(event) {
     const pos = event.data.global;
     const x = Math.round(pos.x);
     const y = Math.round(pos.y);
-    let hexClicked = pixelToHex(x, y, radius)
+    let hexClicked = pixelToHex(x, y, hexMapParams.radius)
     logMessage(`Clicked at (${x}, ${y}) Hex ${hexClicked.col}, ${hexClicked.row}`);
-    drawSelectedHex(hexClicked.col, hexClicked.row);
+    hexMap.drawSelectedHex(hexClicked.col, hexClicked.row, uiLayer, hexMapParams);
+    populateActionArea(hexClicked.col, hexClicked.row);
 }
 
 function pixelToHex(x, y, radius) {
@@ -200,47 +123,13 @@ function pixelToHex(x, y, radius) {
     return {col: col, row: row};
 
 }
-function drawSelectedHex(col, row) {
 
-    uiLayer.removeChildren();
-
-    let mapStartPositionX = 0;
-    let mapStartPositionY = 0;
-
-    let HexX = col * 1.5 * radius + mapStartPositionX;
-    let HexY = row * sqrt3 * radius + mapStartPositionY;
-    if (col % 2 === 1) {
-        HexY += sqrt3 * 0.5 * radius;
-    }
-
-    const graphics = new PIXI.Graphics();
-    graphics
-    .regularPoly(
-        HexX, HexY,    // center position
-        radius,          // radius
-        6,           // sides
-        Math.PI / 6  // rotation (30 degrees), I like flat up hexes
-    )
-    .fill({color: 0xff0000, alpha: 0.25 });
-    uiLayer.addChild(graphics);
-    populateActionArea(col, row);
-}
-function createMap() {
-    for (let i = 0; i< mapWidth; i++) {
-        for (let j=0;j<mapHeight;j++) {
-            terrain[xyToIndex(i,j)] = Math.floor(Math.random() * terrainArray.length);
-        }
-    }
-}
-function xyToIndex(x, y) {
-    return y * mapWidth + x;
-}
 function populateActionArea(col, row) {
     actionArea.innerHTML = "";
     const terrainDiv = document.createElement("div");
-    terrainDiv.innerText = "Terrain: " + terrainArray[terrain[xyToIndex(col, row)]];
+    terrainDiv.innerText = "Terrain: " + mapInfo.getTerrain(row, col);
     let unitDiv = document.createElement("div");
-    let stack = units.get(xyToIndex(col, row));
+    let stack = units.get(mapInfo.rowColToIndex(row, col));// This is a hack for now, there is onlt 1 unit/hex
     if (stack) {
         unitDiv.innerText = "Unit: " + stack.name;
     }
